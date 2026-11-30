@@ -8,4 +8,8 @@ export default defineConfig({
     react(),
       tailwindcss(),
   ],
+  build: {
+    // Evergreen browsers only (see CLAUDE.md): no down-levelling
+    target: 'esnext',
+  },
 })

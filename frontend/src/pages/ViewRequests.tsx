@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useNavigate, useSearch} from '@tanstack/react-router'
 import {Banner} from '../components/Banner'
 import {RequestsTable} from '../components/RequestsTable'
@@ -6,113 +6,98 @@ import {RequestDetails} from '../components/RequestDetails'
 import {PaginationBar} from '../components/PaginationBar'
 import {GetRequests, type Request} from "../api"
 
+interface LoadedPage {
+    key: string
+    requests: Request[]
+    at: Date | null
+}
+
+const EMPTY: Request[] = []
+
 export function ViewRequests() {
-    const navigate = useNavigate()
-    const { request_id, nextToken } = useSearch({ from: '/viewRequests' })
-
-    const [requests, setRequests] = useState<Request[]>([])
-
-    const [selectedRequest, setSelectedRequest] = useState<Request | null>(null)
-    const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null)
-    const [isRefreshing, setIsRefreshing] = useState(false)
+    const navigate = useNavigate({from: '/viewRequests'})
+    // The URL is the source of truth for the current page token and the selected request
+    const {request_id, nextToken} = useSearch({from: '/viewRequests'})
 
     const [pageSize, setPageSize] = useState(20)
-    const [currentToken, setCurrentToken] = useState<string | undefined>(nextToken)
     const [previousTokens, setPreviousTokens] = useState<(string | undefined)[]>([])
+    const [reloadCount, setReloadCount] = useState(0)
+    const [loaded, setLoaded] = useState<LoadedPage | null>(null)
+    const [lastSelected, setLastSelected] = useState<Request | null>(null)
 
-    const refreshRequests = useCallback(async (token?: string) => {
-        if (isRefreshing) return
+    // One fetch per distinct (page size, token, manual refresh); stale responses are discarded
+    const fetchKey = `${pageSize}|${nextToken ?? ''}|${reloadCount}`
+    const isRefreshing = loaded?.key !== fetchKey
 
-        setIsRefreshing(true)
-        try {
-            const requestsData = await GetRequests({
-                limit: pageSize,
-                nextToken: token
+    useEffect(() => {
+        let cancelled = false
+        GetRequests({limit: pageSize, nextToken})
+            .then((requests) => {
+                if (!cancelled) setLoaded({key: fetchKey, requests, at: new Date()})
             })
-            setRequests(requestsData)
-            setCurrentToken(token)
-            setLastRefreshed(new Date())
-
-            // Update URL with current token
-            navigate({
-                to: '/viewRequests',
-                search: { request_id, nextToken: token },
-                replace: true
+            .catch((err) => {
+                console.error('Failed to load requests:', err)
+                // Keep showing the previous page, but stop the refreshing state
+                if (!cancelled) setLoaded((prev) => ({key: fetchKey, requests: prev?.requests ?? EMPTY, at: prev?.at ?? null}))
             })
-        } finally {
-          setIsRefreshing(false)
+        return () => {
+            cancelled = true
         }
-    }, [isRefreshing, pageSize, navigate, request_id])
+    }, [fetchKey, pageSize, nextToken])
 
-    useEffect(() => {
-        refreshRequests(nextToken)
-    }, [])//leave that empty or it spams the server
+    const requests = loaded?.requests ?? EMPTY
 
-    useEffect(() => {
-        // Reset to first page when page size changes
-        setPreviousTokens([])
-        refreshRequests()
-    }, [pageSize])
+    // Keep the details panel open when paginating away from the selected request
+    const foundSelected = request_id ? requests.find((r) => r.id === request_id) : undefined
+    if (foundSelected && foundSelected !== lastSelected) {
+        setLastSelected(foundSelected)
+    }
+    const selectedRequest = !request_id
+        ? null
+        : foundSelected ?? (lastSelected?.id === request_id ? lastSelected : null)
 
-    // Sync URL query param with selected request
-    useEffect(() => {
-        if (request_id) {
-            const request = requests.find(r => r.id === request_id)
-            // Update selectedRequest if we found it, or if it's a new request_id
-            if (request) {
-                setSelectedRequest(request)
-            }
-            // If request not found in current page but request_id matches current selection,
-            // keep showing the current selectedRequest (allows details to stay open when paginating)
-        } else {
-            // Only clear if request_id is explicitly undefined (closing the panel)
-            setSelectedRequest(null)
-        }
-    }, [request_id, requests])
+    const goToToken = (token: string | undefined) => {
+        void navigate({
+            search: (prev) => ({...prev, nextToken: token}),
+            replace: true,
+        })
+    }
 
     const handleNextPage = () => {
         // Use the ID of the last request as the next token
         if (requests.length > 0) {
-            const lastRequestId = requests[requests.length - 1].id
-            // Store current token so we can go back
-            setPreviousTokens([...previousTokens, currentToken])
-            refreshRequests(lastRequestId)
+            setPreviousTokens([...previousTokens, nextToken])
+            goToToken(requests[requests.length - 1].id)
         }
     }
 
     const handleFirstPage = () => {
         setPreviousTokens([])
-        refreshRequests(undefined)
+        goToToken(undefined)
     }
 
     const handlePreviousPage = () => {
-        if (previousTokens.length > 0) {
-            const newPreviousTokens = [...previousTokens]
-            const previousToken = newPreviousTokens.pop()
-            setPreviousTokens(newPreviousTokens)
-            refreshRequests(previousToken)
-        } else {
-            // Go back to first page
-            refreshRequests(undefined)
-        }
+        const newPreviousTokens = [...previousTokens]
+        const previousToken = newPreviousTokens.pop()
+        setPreviousTokens(newPreviousTokens)
+        goToToken(previousToken)
     }
 
     const handlePageSizeChange = (size: number) => {
+        // Reset to first page when page size changes
         setPageSize(size)
+        setPreviousTokens([])
+        goToToken(undefined)
     }
 
+    const handleRefresh = () => setReloadCount((n) => n + 1)
+
     const handleSelectRequest = (request: Request) => {
-        navigate({
-            to: '/viewRequests',
-            search: { request_id: request.id, nextToken: currentToken }
-        })
+        void navigate({search: (prev) => ({...prev, request_id: request.id})})
     }
 
     const handleCloseRequest = () => {
-        navigate({
-            to: '/viewRequests',
-            search: { request_id: undefined, nextToken: currentToken }
-        })
+        void navigate({search: (prev) => ({...prev, request_id: undefined})})
     }
 
     return (
@@ -124,8 +109,8 @@ export function ViewRequests() {
                     <RequestsTable
                         requests={requests}
                         onSelectRequest={handleSelectRequest}
-                        onRefresh={() => refreshRequests()}
-                        lastRefreshed={lastRefreshed}
+                        onRefresh={handleRefresh}
+                        lastRefreshed={loaded?.at ?? null}
                         isRefreshing={isRefreshing}
                         selectedRequest={selectedRequest}
                     />

@@ -14,3 +14,19 @@
     --color-gh-danger: #da3633;
     --color-gh-danger-hover: #e5534b;
 }
+
+/* The app is dark-only: theme native UI (scrollbars, form controls, canvas) to match */
+:root {
+    color-scheme: dark;
+    background-color: var(--color-gh-bg-primary);
+}
+
+/* Keep scroll gestures inside the modal request-details dialog from scrolling the page */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
