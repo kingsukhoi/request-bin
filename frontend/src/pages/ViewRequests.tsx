@@ -1,10 +1,10 @@
-import {useEffect, useState} from 'react'
-import {useNavigate, useSearch} from '@tanstack/react-router'
-import {Banner} from '../components/Banner'
-import {RequestsTable} from '../components/RequestsTable'
-import {RequestDetails} from '../components/RequestDetails'
-import {PaginationBar} from '../components/PaginationBar'
-import {GetRequests, type Request} from "../api"
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { GetRequests, type Request } from '../api'
+import { Banner } from '../components/Banner'
+import { PaginationBar } from '../components/PaginationBar'
+import { RequestDetails } from '../components/RequestDetails'
+import { RequestsTable } from '../components/RequestsTable'
 
 interface LoadedPage {
     key: string
@@ -15,9 +15,9 @@ interface LoadedPage {
 const EMPTY: Request[] = []
 
 export function ViewRequests() {
-    const navigate = useNavigate({from: '/viewRequests'})
+    const navigate = useNavigate({ from: '/viewRequests' })
     // The URL is the source of truth for the current page token and the selected request
-    const {request_id, nextToken} = useSearch({from: '/viewRequests'})
+    const { request_id, nextToken } = useSearch({ from: '/viewRequests' })
 
     const [pageSize, setPageSize] = useState(20)
     const [previousTokens, setPreviousTokens] = useState<(string | undefined)[]>([])
@@ -31,14 +31,15 @@ export function ViewRequests() {
 
     useEffect(() => {
         let cancelled = false
-        GetRequests({limit: pageSize, nextToken})
+        GetRequests({ limit: pageSize, nextToken })
             .then((requests) => {
-                if (!cancelled) setLoaded({key: fetchKey, requests, at: new Date()})
+                if (!cancelled) setLoaded({ key: fetchKey, requests, at: new Date() })
             })
             .catch((err) => {
                 console.error('Failed to load requests:', err)
                 // Keep showing the previous page, but stop the refreshing state
-                if (!cancelled) setLoaded((prev) => ({key: fetchKey, requests: prev?.requests ?? EMPTY, at: prev?.at ?? null}))
+                if (!cancelled)
+                    setLoaded((prev) => ({ key: fetchKey, requests: prev?.requests ?? EMPTY, at: prev?.at ?? null }))
             })
         return () => {
             cancelled = true
@@ -54,11 +55,11 @@ export function ViewRequests() {
     }
     const selectedRequest = !request_id
         ? null
-        : foundSelected ?? (lastSelected?.id === request_id ? lastSelected : null)
+        : (foundSelected ?? (lastSelected?.id === request_id ? lastSelected : null))
 
     const goToToken = (token: string | undefined) => {
         void navigate({
-            search: (prev) => ({...prev, nextToken: token}),
+            search: (prev) => ({ ...prev, nextToken: token }),
             replace: true,
         })
     }
@@ -93,19 +94,19 @@ export function ViewRequests() {
     const handleRefresh = () => setReloadCount((n) => n + 1)
 
     const handleSelectRequest = (request: Request) => {
-        void navigate({search: (prev) => ({...prev, request_id: request.id})})
+        void navigate({ search: (prev) => ({ ...prev, request_id: request.id }) })
     }
 
     const handleCloseRequest = () => {
-        void navigate({search: (prev) => ({...prev, request_id: undefined})})
+        void navigate({ search: (prev) => ({ ...prev, request_id: undefined }) })
     }
 
     return (
-        <div className="min-h-screen bg-gh-bg-primary">
+        <div className="h-dvh flex flex-col overflow-hidden bg-gh-bg-primary">
             <Banner title="Request Bin" subtitle="Monitor and inspect HTTP requests" />
 
-            <main className="max-w-[1800px] mx-auto md:p-8 p-4 flex md:flex-row flex-col md:gap-8 gap-4 items-start">
-                <div className="flex-1 min-w-0 flex flex-col gap-4 w-full">
+            <main className="flex-1 min-h-0 w-full max-w-[1800px] mx-auto md:p-8 p-4 flex md:flex-row flex-col md:gap-8 gap-4">
+                <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-4 w-full">
                     <RequestsTable
                         requests={requests}
                         onSelectRequest={handleSelectRequest}
@@ -126,12 +127,7 @@ export function ViewRequests() {
                     />
                 </div>
 
-                {selectedRequest && (
-                    <RequestDetails
-                        request={selectedRequest}
-                        onClose={handleCloseRequest}
-                    />
-                )}
+                {selectedRequest && <RequestDetails request={selectedRequest} onClose={handleCloseRequest} />}
             </main>
         </div>
     )

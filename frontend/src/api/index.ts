@@ -1,2 +1,2 @@
-export * from "./getRequests.ts";
-export * from "./auth.ts";
+export * from './auth.ts'
+export * from './getRequests.ts'

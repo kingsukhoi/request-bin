@@ -1,13 +1,13 @@
-import {createRouter, createRootRoute, createRoute, redirect} from '@tanstack/react-router'
+import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import App from './App'
-import {ViewRequests} from './pages/ViewRequests.tsx'
-import {Login} from './pages/Login'
-import {Home} from './pages/Home'
-import {checkAuth} from './api'
+import { checkAuth } from './api'
+import { Home } from './pages/Home'
+import { Login } from './pages/Login'
+import { ViewRequests } from './pages/ViewRequests.tsx'
 
 // Define the root route
 const rootRoute = createRootRoute({
-    component: App
+    component: App,
 })
 
 // Define the home route - redirects to /viewRequests
