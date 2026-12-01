@@ -237,3 +237,9 @@ fabric.properties
 .idea/caches/build_file_checksums.ser
 
 db/schema.sql
+
+# graphify (commit graph.json, GRAPH_REPORT.md, manifest.json; ignore local/generated)
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/cost.json
+graphify-out/graph.html
